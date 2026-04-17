@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ヤムナサークル多摩 | 収益分析</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;600&family=Noto+Sans+JP:wght@300;400;500&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    --ink: #1a1a2e;
+    --mist: #f5f3ef;
+    --blue-deep: #2c4a7c;
+    --blue-mid: #4472c4;
+    --blue-light: #e0eef8;
+    --accent: #c47444;
+    --line: rgba(44,74,124,0.12);
+    --shadow: 0 2px 20px rgba(44,74,124,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Noto Sans JP', sans-serif; background: var(--mist); color: var(--ink); min-height: 100vh; }
+
+  header {
+    background: var(--blue-deep); color: white;
+    padding: 18px 32px; display: flex; align-items: baseline; gap: 16px;
+    position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 12px rgba(0,0,0,0.2);
+  }
+  header h1 { font-family: 'Noto Serif JP', serif; font-size: 17px; font-weight: 400; letter-spacing: 0.08em; }
+  header span { font-size: 11px; opacity: 0.55; letter-spacing: 0.12em; }
+
+  nav { display: flex; background: white; border-bottom: 1px solid var(--line); padding: 0 28px; }
+  nav button {
+    padding: 13px 18px; border: none; background: none; cursor: pointer;
+    font-family: 'Noto Sans JP', sans-serif; font-size: 13px; color: #999;
+    border-bottom: 2px solid transparent; transition: all 0.2s; letter-spacing: 0.04em;
+  }
+  nav button.active { color: var(--blue-deep); border-bottom-color: var(--blue-mid); font-weight: 500; }
+
+  main { padding: 24px 28px; max-width: 1100px; margin: 0 auto; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .legend-strip {
+    display: flex; gap: 20px; align-items: center; flex-wrap: wrap;
+    background: white; border-radius: 8px; padding: 12px 18px;
+    box-shadow: var(--shadow); margin-bottom: 20px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #666; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .legend-badge { font-size: 10px; padding: 2px 8px; border-radius: 20px; margin-left: 4px; }
+  .badge-monthly { background: var(--blue-light); color: var(--blue-deep); }
+  .badge-drop { background: #fff3e0; color: #bf6000; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 14px; margin-bottom: 22px; }
+  .kpi-card { background: white; border-radius: 8px; padding: 16px; box-shadow: var(--shadow); border-top: 3px solid var(--blue-mid); }
+  .kpi-card.kpi-p { border-top-color: var(--blue-deep); }
+  .kpi-card.kpi-g { border-top-color: var(--blue-mid); }
+  .kpi-card.kpi-w { border-top-color: var(--accent); }
+  .kpi-label { font-size: 10px; color: #aaa; letter-spacing: 0.08em; margin-bottom: 6px; }
+  .kpi-value { font-family: 'DM Mono', monospace; font-size: 22px; color: var(--blue-deep); }
+  .kpi-unit  { font-size: 12px; color: #bbb; margin-left: 3px; }
+  .kpi-sub   { font-size: 11px; color: #bbb; margin-top: 4px; }
+  .badge { display: inline-block; font-size: 10px; padding: 2px 8px; border-radius: 20px; margin-top: 5px; }
+  .badge-good { background: #e8f5e9; color: #2e7d32; }
+  .badge-warn { background: #fff3e0; color: #e65100; }
+  .badge-bad  { background: #fce4ec; color: #c62828; }
+
+  .section-title {
+    font-family: 'Noto Serif JP', serif; font-size: 14px; font-weight: 400;
+    color: var(--blue-deep); margin: 24px 0 12px;
+    padding-bottom: 8px; border-bottom: 1px solid var(--line); letter-spacing: 0.06em;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+  @media (max-width: 680px) { .grid-2 { grid-template-columns: 1fr; } }
+  .card { background: white; border-radius: 8px; padding: 18px; box-shadow: var(--shadow); }
+  .card-title { font-size: 11px; color: #aaa; letter-spacing: 0.08em; margin-bottom: 12px; }
+  .chart-wrap { position: relative; height: 210px; }
+
+  .formula-card {
+    background: var(--blue-light); border-left: 3px solid var(--blue-mid);
+    border-radius: 6px; padding: 12px 16px; margin-bottom: 18px;
+    font-size: 12px; color: var(--blue-deep); line-height: 2;
+  }
+
+  /* INPUT */
+  .input-card { background: white; border-radius: 8px; box-shadow: var(--shadow); margin-bottom: 18px; overflow: hidden; }
+  .input-card-header {
+    padding: 13px 20px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .input-card-header .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .input-card-header h3 { font-size: 13px; font-weight: 500; }
+  .input-card-header .sub { font-size: 11px; color: #bbb; margin-left: auto; }
+  .repeat-note { font-size: 11px; color: #aaa; padding: 8px 20px; background: var(--mist); border-bottom: 1px solid var(--line); line-height: 1.6; }
+
+  .input-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .input-table th {
+    padding: 7px 10px; font-size: 10px; font-weight: 400; color: #aaa;
+    letter-spacing: 0.06em; text-align: right; border-bottom: 1px solid var(--line); background: var(--mist);
+  }
+  .input-table th:first-child { text-align: left; }
+  .input-table td { padding: 5px 6px; border-bottom: 1px solid rgba(44,74,124,0.05); }
+  .input-table .month-label { padding-left: 14px; font-size: 12px; color: var(--blue-deep); font-weight: 500; }
+  .input-table input {
+    width: 100%; border: 1px solid var(--line); border-radius: 4px;
+    padding: 5px 8px; font-family: 'DM Mono', monospace; font-size: 12px;
+    text-align: right; background: var(--mist); transition: all 0.15s;
+  }
+  .input-table input:focus { outline: none; border-color: var(--blue-mid); background: white; }
+  .input-table input[readonly] { background: #f0f0f0; color: #bbb; }
+  .input-table .calc-cell {
+    font-family: 'DM Mono', monospace; font-size: 12px; text-align: right;
+    color: var(--blue-deep); font-weight: 500;
+    background: var(--blue-light); border-radius: 3px; padding: 5px 12px;
+  }
+  .input-table tr:last-child td { border-bottom: none; }
+
+  /* GOAL / SIM */
+  .goal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .goal-item { background: white; border-radius: 8px; padding: 16px; box-shadow: var(--shadow); }
+  .goal-item label { display: block; font-size: 10px; color: #aaa; letter-spacing: 0.08em; margin-bottom: 8px; }
+  .goal-item input { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; font-family: 'DM Mono', monospace; font-size: 16px; color: var(--blue-deep); background: var(--mist); }
+  .goal-item input:focus { outline: none; border-color: var(--blue-mid); background: white; }
+
+  .progress-wrap { margin-bottom: 14px; }
+  .progress-label-row { display: flex; justify-content: space-between; font-size: 11px; color: #aaa; margin-bottom: 4px; }
+  .progress-bar-bg { height: 7px; background: var(--blue-light); border-radius: 4px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--blue-mid), var(--blue-deep)); transition: width 0.4s ease; }
+
+  .sim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 680px) { .sim-grid { grid-template-columns: 1fr; } }
+  .sim-inputs { background: white; border-radius: 8px; box-shadow: var(--shadow); overflow: hidden; }
+  .sim-section-label { font-size: 10px; color: white; letter-spacing: 0.1em; padding: 7px 16px; }
+  .sim-section-label.bg-p { background: var(--blue-deep); }
+  .sim-section-label.bg-g { background: var(--blue-mid); }
+  .sim-section-label.bg-w { background: var(--accent); }
+  .sim-row { display: flex; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); gap: 8px; }
+  .sim-row label { font-size: 12px; color: #666; flex: 1; }
+  .sim-row input[type=range] { width: 100px; accent-color: var(--blue-mid); }
+  .sim-row .sim-val { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--blue-deep); min-width: 80px; text-align: right; }
+  .sim-result { background: var(--blue-deep); color: white; border-radius: 8px; padding: 22px; display: flex; flex-direction: column; gap: 14px; justify-content: center; }
+  .sim-result-label { font-size: 10px; opacity: 0.55; letter-spacing: 0.1em; }
+  .sim-result-value { font-family: 'DM Mono', monospace; font-size: 30px; }
+  .sim-line { display: flex; justify-content: space-between; font-size: 12px; opacity: 0.75; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .sim-line.total-line { opacity: 1; border-bottom: none; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 7px; margin-top: 3px; font-weight: 500; }
+  .sim-prog-bg { height: 6px; background: rgba(255,255,255,0.2); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .sim-prog-fill { height: 100%; background: white; border-radius: 3px; transition: width 0.4s; }
+
+  /* INSIGHT */
+  .insight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
+  .insight-item { background: white; border-radius: 8px; padding: 14px 16px; box-shadow: var(--shadow); border-left: 3px solid var(--blue-mid); font-size: 12px; line-height: 1.75; color: #555; }
+  .insight-item.warn { border-left-color: var(--accent); }
+  .insight-item.good { border-left-color: #4caf50; }
+  .insight-icon { font-size: 16px; margin-bottom: 5px; display: block; }
+
+  table.bench { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.bench th { padding: 8px 10px; font-size: 10px; font-weight: 400; color: #aaa; letter-spacing: 0.06em; border-bottom: 1px solid var(--line); background: var(--mist); }
+  table.bench td { padding: 9px 10px; border-bottom: 1px solid rgba(44,74,124,0.06); }
+  table.bench tr:last-child td { border-bottom: none; }
+  .price-cell { font-family: 'DM Mono', monospace; font-size: 12px; color: #888; text-align: right; background: var(--mist); padding: 6px 8px; }
+</style>
+</head>
+<body>
+
+<div id="loading-overlay" style="display:flex;position:fixed;inset:0;z-index:999;background:rgba(44,74,124,0.6);align-items:center;justify-content:center;flex-direction:column;gap:16px">
+  <div style="width:44px;height:44px;border:4px solid rgba(255,255,255,0.3);border-top-color:white;border-radius:50%;animation:spin 0.8s linear infinite"></div>
+  <div style="color:white;font-size:14px;letter-spacing:0.1em">スプレッドシートからデータを取得中...</div>
+</div>
+<style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+
+<div id="error-banner" style="display:none;background:#fce4ec;color:#c62828;font-size:12px;padding:10px 24px;border-left:4px solid #e53935"></div>
+
+<header>
+  <h1>ヤムナサークル多摩　収益分析</h1>
+  <span>REVENUE DASHBOARD</span>
+</header>
+
+<nav>
+  <button class="active" onclick="showTab('dashboard',this)">📊 ダッシュボード</button>
+  <button onclick="showTab('simulate',this)">🎯 シミュレーション</button>
+  <button onclick="showTab('insight',this)">💡 分析</button>
+  <button onclick="saveAsHTML()" style="margin-left:auto; color:white; background:var(--blue-deep); border-radius:6px; padding:8px 16px; font-size:12px; letter-spacing:0.05em;">💾 HTMLで保存</button>
+  <button onclick="loadFromSheets()" style="color:white; background:#2e7d32; border-radius:6px; padding:8px 16px; font-size:12px; letter-spacing:0.05em; margin-left:8px">🔄 データ更新</button>
+  <span id="last-updated" style="font-size:10px;color:#aaa;align-self:center;margin-left:12px"></span>
+</nav>
+
+<main>
+
+<!-- DASHBOARD -->
+<div id="tab-dashboard" class="tab-panel active">
+  <div class="legend-strip">
+    <div class="legend-item"><div class="legend-dot" style="background:#1e3a6e"></div>P月謝<span class="legend-badge badge-monthly">¥8,800</span></div>
+    <div class="legend-item"><div class="legend-dot" style="background:#4472c4"></div>P都度<span class="legend-badge badge-drop">¥9,900</span></div>
+    <div class="legend-item"><div class="legend-dot" style="background:#7aabdc"></div>グループ<span class="legend-badge badge-drop">¥3,300</span></div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>ワークショップ<span class="legend-badge badge-drop">¥16,500</span></div>
+    <span style="font-size:11px;color:#bbb;margin-left:auto">すべて税込</span>
+  </div>
+  <div class="formula-card">
+    <strong>売上 ＝</strong>　P月謝生徒数×¥8,800　＋　P都度件数×¥9,900　＋　G延べ参加数×¥3,300　＋　WS延べ参加数×¥16,500<br>
+    <strong>継続率（P月謝）＝</strong>　継続生徒数 ÷ 前月生徒数 × 100
+  </div>
+  <div class="kpi-grid" id="kpi-grid"></div>
+  <div class="section-title">レッスン別リピート率（直近月）</div>
+  <div id="repeat-summary" style="margin-bottom:20px"></div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">月別売上推移（レッスン別積み上げ）</div>
+      <div class="chart-wrap"><canvas id="chart-revenue"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">収益構成（直近月）</div>
+      <div class="chart-wrap"><canvas id="chart-breakdown"></canvas></div>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">売上 vs 経費 vs 粗利</div>
+      <div class="chart-wrap"><canvas id="chart-profit"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">レッスン別リピート率の推移</div>
+      <div class="chart-wrap"><canvas id="chart-students"></canvas></div>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">目標達成率</div>
+      <div id="goal-progress" style="padding-top:6px"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">経費内訳（直近月）</div>
+      <div class="chart-wrap"><canvas id="chart-expense"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- INPUT -->
+<div id="tab-input" class="tab-panel">
+  <div class="input-card">
+    <div class="input-card-header">
+      <div class="dot" style="background:#1e3a6e"></div>
+      <h3>プライベートレッスン — 月謝制</h3>
+      <span class="sub">固定単価 ¥8,800（税込）　生徒数を入力してください</span>
+    </div>
+    <table class="input-table">
+      <thead><tr><th>月</th><th>生徒数</th><th>単価</th><th>継続生徒数</th><th>売上（円）</th></tr></thead>
+      <tbody id="private-rows"></tbody>
+    </table>
+  </div>
+
+  <div class="input-card">
+    <div class="input-card-header">
+      <div class="dot" style="background:#4472c4"></div>
+      <h3>プライベートレッスン — 都度払い</h3>
+      <span class="sub">固定単価 ¥9,900（税込）　件数を入力してください</span>
+    </div>
+    <table class="input-table">
+      <thead><tr><th>月</th><th>件数</th><th>単価</th><th>売上（円）</th></tr></thead>
+      <tbody id="privdrop-rows"></tbody>
+    </table>
+  </div>
+
+  <div class="input-card">
+    <div class="input-card-header">
+      <div class="dot" style="background:#7aabdc"></div>
+      <h3>グループレッスン</h3>
+      <span class="sub">固定単価 ¥3,300（税込）　延べ参加人数を入力してください</span>
+    </div>
+    <table class="input-table">
+      <thead><tr><th>月</th><th>開催回数</th><th>延べ参加人数</th><th>単価</th><th>売上（円）</th></tr></thead>
+      <tbody id="group-rows"></tbody>
+    </table>
+  </div>
+
+  <div class="input-card">
+    <div class="input-card-header">
+      <div class="dot" style="background:var(--accent)"></div>
+      <h3>ワークショップ</h3>
+      <span class="sub">固定単価 ¥16,500（税込）　延べ参加人数を入力してください</span>
+    </div>
+    <table class="input-table">
+      <thead><tr><th>月</th><th>開催回数</th><th>延べ参加人数</th><th>単価</th><th>売上（円）</th></tr></thead>
+      <tbody id="ws-rows"></tbody>
+    </table>
+  </div>
+
+  <div class="input-card">
+    <div class="input-card-header">
+      <div class="dot" style="background:#1e3a6e"></div>
+      <h3>レッスン別リピート率</h3>
+    </div>
+    <div class="repeat-note">各レッスンの前月参加者のうち今月も来た人数を入力。リピート率は自動計算されます。</div>
+    <div style="overflow-x:auto">
+    <table class="input-table" style="min-width:900px">
+      <thead>
+        <tr>
+          <th rowspan="2">月</th>
+          <th colspan="3" style="background:#e8edf5;border-bottom:1px solid var(--line)">🔵 P月謝 継続率</th>
+          <th colspan="3" style="background:#eef2f9;border-bottom:1px solid var(--line)">🔹 P都度 再来率</th>
+          <th colspan="3" style="background:#f0f6fc;border-bottom:1px solid var(--line)">🔷 グループ 再来率</th>
+          <th colspan="3" style="background:#fdf3ec;border-bottom:1px solid var(--line)">🟠 WS 再来率</th>
+        </tr>
+        <tr>
+          <th>前月生徒数</th><th>継続数</th><th>継続率</th>
+          <th>前月件数</th><th>再来件数</th><th>再来率</th>
+          <th>前月人数</th><th>再来人数</th><th>再来率</th>
+          <th>前回人数</th><th>再来人数</th><th>再来率</th>
+        </tr>
+      </thead>
+      <tbody id="repeat-rows"></tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<!-- EXPENSE -->
+<div id="tab-expense" class="tab-panel">
+  <div class="input-card">
+    <div class="input-card-header">
+      <div class="dot" style="background:#5c6bc0"></div>
+      <h3>月次経費入力</h3>
+      <span class="sub">税込で入力してください</span>
+    </div>
+    <table class="input-table">
+      <thead><tr><th>月</th><th>家賃・スタジオ</th><th>消耗品・備品</th><th>広告・宣伝費</th><th>交通費</th><th>通信費</th><th>その他</th><th>経費合計</th><th>粗利</th></tr></thead>
+      <tbody id="expense-rows"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- SIMULATE -->
+<div id="tab-simulate" class="tab-panel">
+  <div class="section-title">目標設定</div>
+  <div class="goal-grid">
+    <div class="goal-item">
+      <label>月目標売上（円）</label>
+      <input type="number" id="goal-revenue" value="300000" oninput="updateGoalProgress();updateSim()">
+    </div>
+    <div class="goal-item">
+      <label>目標リピート率 — プライベート（%）</label>
+      <input type="number" id="goal-repeat" value="75" oninput="updateGoalProgress()">
+    </div>
+    <div class="goal-item">
+      <label>目標プライベート生徒数</label>
+      <input type="number" id="goal-students" value="15" oninput="updateGoalProgress()">
+    </div>
+  </div>
+
+  <div class="section-title">売上シミュレーター</div>
+  <div class="sim-grid">
+    <div class="sim-inputs">
+      <div class="sim-section-label bg-p">🔵 プライベート月謝　¥8,800/名</div>
+      <div class="sim-row"><label>生徒数</label><input type="range" id="sp-s" min="0" max="30" value="7" oninput="updateSim()"><span class="sim-val" id="sv-ps">7 名</span></div>
+      <div class="sim-section-label bg-p" style="background:#e8eef8">🔹 プライベート都度　¥9,900/件</div>
+      <div class="sim-row"><label>件数</label><input type="range" id="spd-s" min="0" max="30" value="4" oninput="updateSim()"><span class="sim-val" id="sv-pds">4 件</span></div>
+      <div class="sim-section-label bg-g">🔷 グループ　¥3,300/人</div>
+      <div class="sim-row"><label>月間延べ参加人数</label><input type="range" id="sg-p" min="0" max="120" value="28" oninput="updateSim()"><span class="sim-val" id="sv-gp">28 人</span></div>
+      <div class="sim-section-label bg-w">🟠 ワークショップ　¥16,500/人</div>
+      <div class="sim-row"><label>月間延べ参加人数</label><input type="range" id="sw-p" min="0" max="40" value="8" oninput="updateSim()"><span class="sim-val" id="sv-wp">8 人</span></div>
+    </div>
+    <div class="sim-result">
+      <div>
+        <div class="sim-result-label">月間売上予測</div>
+        <div class="sim-result-value" id="sim-total">¥0</div>
+      </div>
+      <div>
+        <div class="sim-line"><span>P月謝</span><span id="sd-pm">¥0</span></div>
+        <div class="sim-line"><span>P都度</span><span id="sd-pd">¥0</span></div>
+        <div class="sim-line"><span>グループ</span><span id="sd-g">¥0</span></div>
+        <div class="sim-line"><span>ワークショップ</span><span id="sd-w">¥0</span></div>
+        <div class="sim-line total-line"><span>合計</span><span id="sd-t">¥0</span></div>
+      </div>
+      <div>
+        <div class="sim-result-label">目標達成率（目標: <span id="sim-goal-disp">¥300,000</span>）</div>
+        <div class="sim-prog-bg"><div class="sim-prog-fill" id="sim-pfill" style="width:0%"></div></div>
+        <div class="sim-result-label" style="margin-top:5px" id="sim-pct">0%</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- INSIGHT -->
+<div id="tab-insight" class="tab-panel">
+  <div class="section-title">収益改善のポイント</div>
+  <div class="insight-grid" id="insight-grid"></div>
+  <div class="section-title" style="margin-top:24px">指標の基準値</div>
+  <div class="card">
+    <table class="bench">
+      <thead>
+        <tr>
+          <th style="text-align:left">指標</th>
+          <th style="text-align:center">現在値</th>
+          <th style="text-align:center; color:#c62828">要改善</th>
+          <th style="text-align:center; color:#e65100">標準</th>
+          <th style="text-align:center; color:#2e7d32">優良</th>
+        </tr>
+      </thead>
+      <tbody id="bench-body"></tbody>
+    </table>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ══════════════════════════════════════════════
+// Google Sheets 設定
+// ══════════════════════════════════════════════
+const SHEET_ID     = '1bj4lucrwoZrexZu1nejOY8IO-o3BE_vY';  // 元のID（GVIZ用）
+const SHEET_PUB_ID = '2PACX-1vTAMsqJpwwMKc-sFm6tXIZtIVXRvrjIaqL8Ebs78ppFgiecVYh-L3BitWidBsUjsw'; // 公開ID（CSV用）
+
+const MONTHS = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+const PRICE  = { privMonthly: 8800, privDrop: 9900, group: 3300, ws: 16500 };
+
+let privMonthlyData = Array(12).fill(0).map(()=>({students:0, continued:0}));
+let privDropData    = Array(12).fill(0).map(()=>({sessions:0}));
+let groupData       = Array(12).fill(0).map(()=>({sessions:0, pax:0}));
+let wsData          = Array(12).fill(0).map(()=>({sessions:0, pax:0}));
+let repeatData      = Array(12).fill(0).map(()=>({pm_prev:0,pm_cont:0,pd_prev:0,pd_cont:0,g_prev:0,g_cont:0,ws_prev:0,ws_cont:0}));
+let expenseData     = Array(12).fill(0).map(()=>({rent:0,supplies:0,ad:0,transport:0,comms:0,other:0}));
+
+function parseNum(v) {
+  if(v===undefined||v===null||v==='') return 0;
+  return parseFloat(String(v).replace(/[,¥%\s]/g,''))||0;
+}
+
+function sheetCsvUrl(sheetName) {
+  // 「ウェブに公開」のIDを使ったCSVエクスポート
+  return `https://docs.google.com/spreadsheets/d/e/${SHEET_PUB_ID}/pub?output=csv&sheet=${encodeURIComponent(sheetName)}`;
+}
+
+async function fetchCsv(sheetName) {
+  const res = await fetch(sheetCsvUrl(sheetName));
+  if(!res.ok) throw new Error(`シート「${sheetName}」の取得に失敗 (${res.status})`);
+  const text = await res.text();
+  // CSV パース
+  return text.split('\n').map(line => {
+    const cells=[]; let cur='', inQ=false;
+    for(const ch of line){
+      if(ch==='"'){inQ=!inQ;}
+      else if(ch===','&&!inQ){cells.push(cur.trim());cur='';}
+      else cur+=ch;
+    }
+    cells.push(cur.trim());
+    return cells;
+  });
+}
+
+async function loadFromSheets() {
+  showLoading(true);
+  document.getElementById('error-banner').style.display='none';
+  try {
+    const rows = await fetchCsv('📝月次入力');
+    for(let mi=0;mi<12;mi++){
+      const sr = rows[5+mi]||[];
+      privMonthlyData[mi] = {students:parseNum(sr[1]), continued:0};
+      privDropData[mi]    = {sessions:parseNum(sr[3])};
+      groupData[mi]       = {sessions:parseNum(sr[5]), pax:parseNum(sr[6])};
+      wsData[mi]          = {sessions:parseNum(sr[8]), pax:parseNum(sr[9])};
+      const rr = rows[23+mi]||[];
+      repeatData[mi] = {
+        pm_prev:parseNum(rr[1]), pm_cont:parseNum(rr[2]),
+        pd_prev:parseNum(rr[4]), pd_cont:parseNum(rr[5]),
+        g_prev: parseNum(rr[7]), g_cont: parseNum(rr[8]),
+        ws_prev:parseNum(rr[10]),ws_cont:parseNum(rr[11]),
+      };
+      privMonthlyData[mi].continued = repeatData[mi].pm_cont;
+      const er = rows[38+mi]||[];
+      expenseData[mi] = {
+        rent:parseNum(er[1]), supplies:parseNum(er[2]),
+        ad:parseNum(er[3]),   transport:parseNum(er[4]),
+        comms:parseNum(er[5]),other:parseNum(er[6]),
+      };
+    }
+    try {
+      const cfg = await fetchCsv('⚙️設定');
+      // cfg は0-indexed。設定シートの単価はrow4〜7（0-indexed）、目標はrow11〜13
+      if(cfg[4]?.[1]!==''&&cfg[4]?.[1]!=null) PRICE.privMonthly = parseNum(cfg[4][1]);
+      if(cfg[5]?.[1]!==''&&cfg[5]?.[1]!=null) PRICE.privDrop    = parseNum(cfg[5][1]);
+      if(cfg[6]?.[1]!==''&&cfg[6]?.[1]!=null) PRICE.group       = parseNum(cfg[6][1]);
+      if(cfg[7]?.[1]!==''&&cfg[7]?.[1]!=null) PRICE.ws          = parseNum(cfg[7][1]);
+      const grEl = document.getElementById('goal-revenue');
+      const gpEl = document.getElementById('goal-repeat');
+      const gsEl = document.getElementById('goal-students');
+      if(cfg[11]?.[1]&&grEl) grEl.value = parseNum(cfg[11][1]);
+      if(cfg[12]?.[1]&&gpEl) gpEl.value = parseNum(cfg[12][1]);
+      if(cfg[13]?.[1]&&gsEl) gsEl.value = parseNum(cfg[13][1]);
+    } catch(e){ console.warn('設定シートスキップ:',e); }
+
+    const now = new Date().toLocaleString('ja-JP');
+    document.getElementById('last-updated').textContent = '最終取得: '+now;
+    initCharts(); renderKPI(); renderInsights(); updateGoalProgress(); updateSim();
+  } catch(e) {
+    document.getElementById('error-banner').textContent =
+      '⚠️ データ取得エラー: '+e.message+'　→　スプレッドシートの共有設定を「リンクを知っている全員が閲覧可能」にしてください。';
+    document.getElementById('error-banner').style.display='block';
+  } finally {
+    showLoading(false);
+  }
+}
+
+function showLoading(on){
+  document.getElementById('loading-overlay').style.display = on?'flex':'none';
+}
+
+const totalExpense = i => Object.values(expenseData[i]).reduce((a,v)=>a+v,0);
+
+const pmRev = i => privMonthlyData[i].students * PRICE.privMonthly;
+const pdRev = i => privDropData[i].sessions   * PRICE.privDrop;
+const gRev  = i => groupData[i].pax           * PRICE.group;
+const wRev  = i => wsData[i].pax              * PRICE.ws;
+const tRev  = i => pmRev(i) + pdRev(i) + gRev(i) + wRev(i);
+const rRate = (prev, cont) => prev > 0 ? Math.round(cont / prev * 100) : null;
+const pmRate = i => rRate(repeatData[i].pm_prev, repeatData[i].pm_cont);
+const pdRate = i => rRate(repeatData[i].pd_prev, repeatData[i].pd_cont);
+const gRate  = i => rRate(repeatData[i].g_prev,  repeatData[i].g_cont);
+const wsRate = i => rRate(repeatData[i].ws_prev, repeatData[i].ws_cont);
+const activeMo = () => Math.max(1, privMonthlyData.reduce((a,d,i) =>
+  d.students + privDropData[i].sessions + groupData[i].pax + wsData[i].pax > 0 ? a+1 : a, 0));
+
+let cRevenue, cBreakdown, cStudents, cProfit, cExpense;
+
+function initCharts() {
+  const n = activeMo();
+  const labels = MONTHS.slice(0, n);
+  const pmR = Array.from({length:n},(_,i)=>pmRev(i));
+  const pdR = Array.from({length:n},(_,i)=>pdRev(i));
+  const gR  = Array.from({length:n},(_,i)=>gRev(i));
+  const wR  = Array.from({length:n},(_,i)=>wRev(i));
+  const totals = Array.from({length:n},(_,i)=>tRev(i));
+  const exps   = Array.from({length:n},(_,i)=>totalExpense(i));
+  const profits= Array.from({length:n},(_,i)=>tRev(i)-totalExpense(i));
+  const pmRR = Array.from({length:n},(_,i)=>pmRate(i));
+  const pdRR = Array.from({length:n},(_,i)=>pdRate(i));
+  const gRR  = Array.from({length:n},(_,i)=>gRate(i));
+  const wsRR = Array.from({length:n},(_,i)=>wsRate(i));
+  const gc = 'rgba(0,0,0,0.04)';
+
+  if(cRevenue) cRevenue.destroy();
+  cRevenue = new Chart(document.getElementById('chart-revenue'),{
+    type:'bar',
+    data:{ labels, datasets:[
+      {label:'P月謝',   data:pmR, backgroundColor:'#1e3a6e', stack:'a'},
+      {label:'P都度',   data:pdR, backgroundColor:'#4472c4', stack:'a'},
+      {label:'グループ', data:gR,  backgroundColor:'#7aabdc', stack:'a'},
+      {label:'WS',      data:wR,  backgroundColor:'#c47444', stack:'a'},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      scales:{
+        x:{stacked:true,grid:{display:false},ticks:{font:{size:11}}},
+        y:{stacked:true,grid:{color:gc},ticks:{callback:v=>'¥'+(v/10000).toFixed(0)+'万',font:{family:'DM Mono',size:10}}}
+      },
+      plugins:{legend:{labels:{font:{size:10},boxWidth:10}}}
+    }
+  });
+
+  const li = n-1;
+  if(cBreakdown) cBreakdown.destroy();
+  cBreakdown = new Chart(document.getElementById('chart-breakdown'),{
+    type:'doughnut',
+    data:{labels:['P月謝','P都度','グループ','WS'],
+      datasets:[{data:[pmR[li],pdR[li],gR[li],wR[li]],
+        backgroundColor:['#1e3a6e','#4472c4','#7aabdc','#c47444'],borderWidth:0,hoverOffset:6}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,cutout:'62%',
+      plugins:{legend:{position:'bottom',labels:{font:{size:10},boxWidth:10}},
+        tooltip:{callbacks:{label:ctx=>'¥'+ctx.raw.toLocaleString()}}}
+    }
+  });
+
+  // 売上 vs 経費 vs 粗利
+  if(cProfit) cProfit.destroy();
+  cProfit = new Chart(document.getElementById('chart-profit'),{
+    type:'bar',
+    data:{labels, datasets:[
+      {label:'売上',  data:totals,  backgroundColor:'rgba(68,114,196,0.25)', borderColor:'#4472c4', borderWidth:2, type:'line', fill:true, tension:0.3, yAxisID:'y'},
+      {label:'経費',  data:exps,    backgroundColor:'rgba(197,90,17,0.6)',   borderRadius:3, yAxisID:'y'},
+      {label:'粗利',  data:profits, backgroundColor: profits.map(v=>v>=0?'rgba(46,125,50,0.7)':'rgba(198,40,40,0.7)'), borderRadius:3, yAxisID:'y'},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      scales:{
+        x:{grid:{display:false},ticks:{font:{size:11}}},
+        y:{grid:{color:gc},ticks:{callback:v=>'¥'+(v/10000).toFixed(0)+'万',font:{family:'DM Mono',size:10}}}
+      },
+      plugins:{legend:{labels:{font:{size:10},boxWidth:10}}}
+    }
+  });
+
+  // レッスン別リピート率推移
+  if(cStudents) cStudents.destroy();
+  cStudents = new Chart(document.getElementById('chart-students'),{
+    type:'line',
+    data:{labels, datasets:[
+      {label:'P月謝継続率', data:pmRR, borderColor:'#1e3a6e', tension:0.4, fill:false},
+      {label:'P都度再来率', data:pdRR, borderColor:'#4472c4', borderDash:[4,3], tension:0.4, fill:false},
+      {label:'G再来率',    data:gRR,  borderColor:'#7aabdc', borderDash:[2,3], tension:0.4, fill:false},
+      {label:'WS再来率',   data:wsRR, borderColor:'#c47444', borderDash:[6,3], tension:0.4, fill:false},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      scales:{
+        x:{grid:{display:false},ticks:{font:{size:11}}},
+        y:{min:0,max:100,grid:{color:gc},ticks:{callback:v=>v+'%',font:{size:10}}}
+      },
+      plugins:{legend:{labels:{font:{size:10},boxWidth:10}}}
+    }
+  });
+
+  // 経費内訳ドーナツ
+  const e = expenseData[li];
+  if(cExpense) cExpense.destroy();
+  cExpense = new Chart(document.getElementById('chart-expense'),{
+    type:'doughnut',
+    data:{labels:['家賃','消耗品','広告','交通費','通信費','その他'],
+      datasets:[{data:[e.rent,e.supplies,e.ad,e.transport,e.comms,e.other],
+        backgroundColor:['#5c6bc0','#26a69a','#ef5350','#ffa726','#78909c','#bdbdbd'],borderWidth:0,hoverOffset:6}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,cutout:'55%',
+      plugins:{legend:{position:'bottom',labels:{font:{size:10},boxWidth:10}},
+        tooltip:{callbacks:{label:ctx=>ctx.label+': ¥'+ctx.raw.toLocaleString()}}}
+    }
+  });
+}
+
+function renderKPI() {
+  const n = activeMo(); const i = n-1;
+  const pm = pmRev(i), pd = pdRev(i), gr = gRev(i), wr = wRev(i);
+  const total = pm+pd+gr+wr;
+  const exp = totalExpense(i);
+  const profit = total - exp;
+  const prevT = i>0 ? tRev(i-1) : null;
+  const diff = prevT!==null ? total-prevT : null;
+  const stableRatio = total>0?Math.round(pm/total*100):0;
+  const goalRev = parseInt(document.getElementById('goal-revenue')?.value||300000);
+  const ach = Math.round(total/goalRev*100);
+  const achBadge = ach>=100?'badge-good':ach>=75?'badge-warn':'badge-bad';
+
+  const rBadge = v => v===null?'':v>=75?'badge-good':v>=50?'badge-warn':'badge-bad';
+  const rLabel = v => v===null?'—':v+'%';
+  const pmR=pmRate(i), pdR=pdRate(i), gR=gRate(i), wsR=wsRate(i);
+
+  document.getElementById('kpi-grid').innerHTML = `
+    <div class="kpi-card kpi-p">
+      <div class="kpi-label">P月謝売上</div>
+      <div class="kpi-value">¥${(pm/10000).toFixed(1)}<span class="kpi-unit">万</span></div>
+      <div class="kpi-sub">${privMonthlyData[i].students}名 × ¥${PRICE.privMonthly.toLocaleString()}</div>
+    </div>
+    <div class="kpi-card kpi-p" style="border-top-color:#4472c4">
+      <div class="kpi-label">P都度売上</div>
+      <div class="kpi-value">¥${(pd/10000).toFixed(1)}<span class="kpi-unit">万</span></div>
+      <div class="kpi-sub">${privDropData[i].sessions}件 × ¥${PRICE.privDrop.toLocaleString()}</div>
+    </div>
+    <div class="kpi-card kpi-g">
+      <div class="kpi-label">グループ売上</div>
+      <div class="kpi-value">¥${(gr/10000).toFixed(1)}<span class="kpi-unit">万</span></div>
+      <div class="kpi-sub">延べ${groupData[i].pax}名 × ¥${PRICE.group.toLocaleString()}</div>
+    </div>
+    <div class="kpi-card kpi-w">
+      <div class="kpi-label">WS売上</div>
+      <div class="kpi-value">¥${(wr/10000).toFixed(1)}<span class="kpi-unit">万</span></div>
+      <div class="kpi-sub">延べ${wsData[i].pax}名 × ¥${PRICE.ws.toLocaleString()}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">月合計売上</div>
+      <div class="kpi-value">¥${(total/10000).toFixed(1)}<span class="kpi-unit">万</span></div>
+      ${diff!==null?`<span class="badge ${diff>=0?'badge-good':'badge-bad'}">${diff>=0?'▲':'▼'} ¥${Math.abs(diff).toLocaleString()}</span>`:''}
+      <div class="kpi-sub">月謝比率 ${stableRatio}%</div>
+    </div>
+    <div class="kpi-card" style="border-top-color:#e65100">
+      <div class="kpi-label">経費合計</div>
+      <div class="kpi-value" style="color:#c55a11">¥${(exp/10000).toFixed(1)}<span class="kpi-unit">万</span></div>
+      <div class="kpi-sub">${exp>0?'売上の'+Math.round(exp/total*100)+'%':''}</div>
+    </div>
+    <div class="kpi-card" style="border-top-color:${profit>=0?'#4caf50':'#e53935'}">
+      <div class="kpi-label">粗利（売上 − 経費）</div>
+      <div class="kpi-value" style="color:${profit>=0?'#2e7d32':'#c62828'}">¥${(profit/10000).toFixed(1)}<span class="kpi-unit">万</span></div>
+      <div class="kpi-sub">${total>0?'粗利率 '+Math.round(profit/total*100)+'%':''}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">目標達成率</div>
+      <div class="kpi-value">${ach}<span class="kpi-unit">%</span></div>
+      <span class="badge ${achBadge}">目標¥${(goalRev/10000).toFixed(0)}万</span>
+    </div>
+  `;
+
+  // リピート率サマリー
+  document.getElementById('repeat-summary').innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-top:4px">
+      ${[
+        {label:'P月謝 継続率', v:pmR, color:'#1e3a6e'},
+        {label:'P都度 再来率', v:pdR, color:'#4472c4'},
+        {label:'グループ再来率', v:gR,  color:'#7aabdc'},
+        {label:'WS 再来率',    v:wsR, color:'#c47444'},
+      ].map(({label,v,color})=>`
+        <div style="background:white;border-radius:8px;padding:14px;box-shadow:var(--shadow);border-top:3px solid ${color}">
+          <div style="font-size:11px;color:#999;margin-bottom:6px">${label}</div>
+          <div style="font-family:'DM Mono',monospace;font-size:22px;color:${color}">${v!==null?v:'—'}<span style="font-size:12px;color:#aaa">%</span></div>
+          ${v!==null?`<span class="badge ${rBadge(v)}" style="margin-top:4px;display:inline-block">${v>=75?'優良':v>=50?'標準':'要強化'}</span>`:'<span style="font-size:11px;color:#ccc">データなし</span>'}
+        </div>
+      `).join('')}
+    </div>
+  `;
+
+  updateGoalProgress();
+}
+
+function updateGoalProgress() {
+  const n = activeMo(); const i = n-1;
+  const total = tRev(i);
+  const pmR = pmRate(i)||0;
+  const stu = privMonthlyData[i].students;
+  const goalRev = parseInt(document.getElementById('goal-revenue')?.value||300000);
+  const goalRepeat = parseInt(document.getElementById('goal-repeat')?.value||75);
+  const goalStudents = parseInt(document.getElementById('goal-students')?.value||15);
+  const items = [
+    {label:'月売上', cur:total, goal:goalRev, fmt:v=>'¥'+(v/10000).toFixed(1)+'万'},
+    {label:'P月謝継続率', cur:pmR, goal:goalRepeat, fmt:v=>v+'%'},
+    {label:'P月謝生徒数', cur:stu, goal:goalStudents, fmt:v=>v+'名'},
+  ];
+  const el = document.getElementById('goal-progress');
+  if(!el) return;
+  el.innerHTML = items.map(it=>{
+    const pct = Math.min(100, Math.round(it.cur/(it.goal||1)*100));
+    const color = pct>=100?'#4caf50':pct>=70?'#4472c4':'#e65100';
+    return `<div class="progress-wrap">
+      <div class="progress-label-row"><span>${it.label}</span><span>${it.fmt(it.cur)} / ${it.fmt(it.goal)}</span></div>
+      <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+      <div class="progress-label-row" style="margin-top:2px"><span></span><span style="color:${color};font-family:'DM Mono'">${pct}%</span></div>
+    </div>`;
+  }).join('');
+}
+
+function renderInputRows() {
+  document.getElementById('private-rows').innerHTML = MONTHS.map((m,i)=>{
+    const d = privMonthlyData[i]; const rev = pmRev(i);
+    return `<tr>
+      <td class="month-label">${m}</td>
+      <td><input type="number" value="${d.students}" oninput="privMonthlyData[${i}].students=+this.value;repeatData[${i}].pm_prev=+this.value;refreshAll()"></td>
+      <td class="price-cell">¥${PRICE.privMonthly.toLocaleString()}</td>
+      <td><input type="number" value="${d.continued}" oninput="privMonthlyData[${i}].continued=+this.value;repeatData[${i}].pm_cont=+this.value;refreshAll()"></td>
+      <td class="calc-cell">${rev>0?'¥'+rev.toLocaleString():'—'}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('privdrop-rows').innerHTML = MONTHS.map((m,i)=>{
+    const d = privDropData[i]; const rev = pdRev(i);
+    return `<tr>
+      <td class="month-label">${m}</td>
+      <td><input type="number" value="${d.sessions}" oninput="privDropData[${i}].sessions=+this.value;refreshAll()"></td>
+      <td class="price-cell">¥${PRICE.privDrop.toLocaleString()}</td>
+      <td class="calc-cell">${rev>0?'¥'+rev.toLocaleString():'—'}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('group-rows').innerHTML = MONTHS.map((m,i)=>{
+    const d = groupData[i]; const rev = gRev(i);
+    return `<tr>
+      <td class="month-label">${m}</td>
+      <td><input type="number" value="${d.sessions}" oninput="groupData[${i}].sessions=+this.value;refreshAll()"></td>
+      <td><input type="number" value="${d.pax}" oninput="groupData[${i}].pax=+this.value;refreshAll()"></td>
+      <td class="price-cell">¥${PRICE.group.toLocaleString()}</td>
+      <td class="calc-cell">${rev>0?'¥'+rev.toLocaleString():'—'}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('ws-rows').innerHTML = MONTHS.map((m,i)=>{
+    const d = wsData[i]; const rev = wRev(i);
+    return `<tr>
+      <td class="month-label">${m}</td>
+      <td><input type="number" value="${d.sessions}" oninput="wsData[${i}].sessions=+this.value;refreshAll()"></td>
+      <td><input type="number" value="${d.pax}" oninput="wsData[${i}].pax=+this.value;refreshAll()"></td>
+      <td class="price-cell">¥${PRICE.ws.toLocaleString()}</td>
+      <td class="calc-cell">${rev>0?'¥'+rev.toLocaleString():'—'}</td>
+    </tr>`;
+  }).join('');
+
+  // 経費行
+  if(document.getElementById('expense-rows')) {
+    document.getElementById('expense-rows').innerHTML = MONTHS.map((m,i)=>{
+      const e = expenseData[i];
+      const exp = totalExpense(i);
+      const rev = tRev(i);
+      const profit = rev - exp;
+      return `<tr>
+        <td class="month-label">${m}</td>
+        <td><input type="number" value="${e.rent}"      oninput="expenseData[${i}].rent=+this.value;refreshAll()"></td>
+        <td><input type="number" value="${e.supplies}"  oninput="expenseData[${i}].supplies=+this.value;refreshAll()"></td>
+        <td><input type="number" value="${e.ad}"        oninput="expenseData[${i}].ad=+this.value;refreshAll()"></td>
+        <td><input type="number" value="${e.transport}" oninput="expenseData[${i}].transport=+this.value;refreshAll()"></td>
+        <td><input type="number" value="${e.comms}"     oninput="expenseData[${i}].comms=+this.value;refreshAll()"></td>
+        <td><input type="number" value="${e.other}"     oninput="expenseData[${i}].other=+this.value;refreshAll()"></td>
+        <td class="calc-cell">${exp>0?'¥'+exp.toLocaleString():'—'}</td>
+        <td class="calc-cell" style="color:${profit>=0?'#2e7d32':'#c62828'}">${rev>0?'¥'+profit.toLocaleString():'—'}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  document.getElementById('repeat-rows').innerHTML = MONTHS.map((m,i)=>{
+    const r = repeatData[i];
+    const pmR=pmRate(i), pdR=pdRate(i), gR=gRate(i), wsR=wsRate(i);
+    const newStu = Math.max(0, privMonthlyData[i].students - r.pm_cont);
+    return `<tr>
+      <td class="month-label">${m}</td>
+      <td><input type="number" value="${r.pm_prev}" oninput="repeatData[${i}].pm_prev=+this.value;refreshAll()"></td>
+      <td><input type="number" value="${r.pm_cont}" oninput="repeatData[${i}].pm_cont=+this.value;privMonthlyData[${i}].continued=+this.value;refreshAll()"></td>
+      <td class="calc-cell">${pmR!==null?pmR+'%':'—'}</td>
+      <td><input type="number" value="${r.pd_prev}" oninput="repeatData[${i}].pd_prev=+this.value;refreshAll()"></td>
+      <td><input type="number" value="${r.pd_cont}" oninput="repeatData[${i}].pd_cont=+this.value;refreshAll()"></td>
+      <td class="calc-cell">${pdR!==null?pdR+'%':'—'}</td>
+      <td><input type="number" value="${r.g_prev}" oninput="repeatData[${i}].g_prev=+this.value;refreshAll()"></td>
+      <td><input type="number" value="${r.g_cont}" oninput="repeatData[${i}].g_cont=+this.value;refreshAll()"></td>
+      <td class="calc-cell">${gR!==null?gR+'%':'—'}</td>
+      <td><input type="number" value="${r.ws_prev}" oninput="repeatData[${i}].ws_prev=+this.value;refreshAll()"></td>
+      <td><input type="number" value="${r.ws_cont}" oninput="repeatData[${i}].ws_cont=+this.value;refreshAll()"></td>
+      <td class="calc-cell">${wsR!==null?wsR+'%':'—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function updateSim() {
+  const pms = +document.getElementById('sp-s').value;
+  const pds = +document.getElementById('spd-s').value;
+  const gp  = +document.getElementById('sg-p').value;
+  const wp  = +document.getElementById('sw-p').value;
+  document.getElementById('sv-ps').textContent  = pms+' 名';
+  document.getElementById('sv-pds').textContent = pds+' 件';
+  document.getElementById('sv-gp').textContent  = gp+' 人';
+  document.getElementById('sv-wp').textContent  = wp+' 人';
+  const pmR=pms*PRICE.privMonthly, pdR=pds*PRICE.privDrop, gR=gp*PRICE.group, wR=wp*PRICE.ws;
+  const total=pmR+pdR+gR+wR;
+  document.getElementById('sim-total').textContent='¥'+total.toLocaleString();
+  document.getElementById('sd-pm').textContent='¥'+pmR.toLocaleString();
+  document.getElementById('sd-pd').textContent='¥'+pdR.toLocaleString();
+  document.getElementById('sd-g').textContent='¥'+gR.toLocaleString();
+  document.getElementById('sd-w').textContent='¥'+wR.toLocaleString();
+  document.getElementById('sd-t').textContent='¥'+total.toLocaleString();
+  const goalRev = parseInt(document.getElementById('goal-revenue')?.value||300000);
+  document.getElementById('sim-goal-disp').textContent='¥'+goalRev.toLocaleString();
+  const pct = Math.min(100,Math.round(total/goalRev*100));
+  document.getElementById('sim-pfill').style.width=pct+'%';
+  document.getElementById('sim-pct').textContent=pct+'%';
+}
+
+function renderInsights() {
+  const n = activeMo(); const i = n-1;
+  const total = tRev(i);
+  const pm = pmRev(i);
+  const exp = totalExpense(i);
+  const profit = total - exp;
+  const pmR=pmRate(i), pdR=pdRate(i), gR=gRate(i), wsR=wsRate(i);
+  const stu = privMonthlyData[i].students;
+  const pRatio = total>0?Math.round(pm/total*100):0;
+  const ins = [];
+  if(pmR!==null&&pmR<70) ins.push({type:'warn',icon:'🔒',text:`P月謝継続率が${pmR}%です。定期スケジュールの提案・次回予約の仕組み化で75%以上を目指しましょう。`});
+  else if(pmR!==null&&pmR>=80) ins.push({type:'good',icon:'🌟',text:`P月謝継続率${pmR}%は優良！月謝収入の安定基盤ができています。`});
+  if(pdR!==null&&pdR<50) ins.push({type:'warn',icon:'🔹',text:`P都度の再来率が${pdR}%です。都度→月謝への転換提案のタイミングでもあります。`});
+  if(gR!==null&&gR<50)   ins.push({type:'warn',icon:'👥',text:`グループ再来率が${gR}%です。次回予約の声かけやラインフォローで改善できます。`});
+  else if(gR!==null&&gR>=65) ins.push({type:'good',icon:'👥',text:`グループ再来率${gR}%は良好です。`});
+  if(wsR!==null&&wsR<40) ins.push({type:'warn',icon:'🎪',text:`WS再来率が${wsR}%です。WSをプライベート・グループへの入口として活用する設計を検討してください。`});
+  if(pRatio<40) ins.push({type:'warn',icon:'📋',text:`月謝比率${pRatio}%です。P都度からP月謝への転換を促すと収益が安定します。`});
+  else if(pRatio>=60) ins.push({type:'good',icon:'💰',text:`月謝比率${pRatio}%は安定型の収益構造です。`});
+  if(exp>0 && profit/total < 0.3) ins.push({type:'warn',icon:'💴',text:`粗利率が${Math.round(profit/total*100)}%です。経費の見直し、特に広告費の費用対効果を確認しましょう。`});
+  if(wsData[i].pax===0) ins.push({type:'warn',icon:'🎪',text:`今月WSの開催がありません。¥16,500の高単価WSは収益底上げに有効です。`});
+  ins.push({type:'info',icon:'🎯',text:'グループ・WS参加者をP都度（¥9,900）→P月謝（¥8,800）へ誘導する導線を設計すると安定収益が増えます。'});
+  document.getElementById('insight-grid').innerHTML = ins.map(it=>`<div class="insight-item ${it.type}"><span class="insight-icon">${it.icon}</span>${it.text}</div>`).join('');
+
+  const benches = [
+    {name:'P月謝 継続率', cur:(pmR!==null?pmR+'%':'—'), bad:'〜54%', mid:'55〜74%', good:'75%〜'},
+    {name:'グループ再来率', cur:(gR!==null?gR+'%':'—'), bad:'〜39%', mid:'40〜59%', good:'60%〜'},
+    {name:'月謝売上比率', cur:pRatio+'%', bad:'〜39%', mid:'40〜59%', good:'60%〜'},
+    {name:'粗利率', cur:total>0?Math.round(profit/total*100)+'%':'—', bad:'〜29%', mid:'30〜49%', good:'50%〜'},
+  ];
+  document.getElementById('bench-body').innerHTML = benches.map(b=>
+    `<tr><td style="font-weight:500">${b.name} <span style="color:var(--blue-mid);font-family:'DM Mono';font-size:11px">${b.cur}</span></td>
+    <td style="text-align:center;color:#c62828">${b.bad}</td>
+    <td style="text-align:center;color:#e65100">${b.mid}</td>
+    <td style="text-align:center;color:#2e7d32">${b.good}</td></tr>`
+  ).join('');
+}
+
+function showTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  if(btn) btn.classList.add('active');
+  if(name==='dashboard'){initCharts();renderKPI();}
+  if(name==='insight') renderInsights();
+  if(name==='expense') renderInputRows();
+}
+
+function refreshAll() {
+  renderInputRows();
+  initCharts();
+  renderKPI();
+  renderInsights();
+  updateGoalProgress();
+}
+
+function saveAsHTML() {
+  const dataScript = `
+const MONTHS = ${JSON.stringify(MONTHS)};
+const PRICE = ${JSON.stringify(PRICE)};
+let privMonthlyData = ${JSON.stringify(privMonthlyData)};
+let privDropData = ${JSON.stringify(privDropData)};
+let groupData = ${JSON.stringify(groupData)};
+let wsData = ${JSON.stringify(wsData)};
+let repeatData = ${JSON.stringify(repeatData)};
+let expenseData = ${JSON.stringify(expenseData)};
+`;
+  const html = document.documentElement.outerHTML;
+  const replaced = html.replace(
+    /const MONTHS[\s\S]*?const activeMo/,
+    dataScript + 'const activeMo'
+  );
+  const blob = new Blob([replaced], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  const today = new Date();
+  const ymd = today.getFullYear() + ('0'+(today.getMonth()+1)).slice(-2) + ('0'+today.getDate()).slice(-2);
+  a.download = `studio-revenue-${ymd}.html`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// 起動時にSheetsからデータ取得
+loadFromSheets();
+</script>
+</body>
+</html>
